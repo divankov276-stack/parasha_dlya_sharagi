@@ -1,1 +1,123 @@
-блок текста
+
+import tkinter as tk
+from tkinter import messagebox
+import sqlite3
+import hashlib
+
+
+# Подключение базы данных
+db = sqlite3.connect("hospital.db")
+cursor = db.cursor()
+
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    password TEXT NOT NULL,
+    role TEXT NOT NULL
+)
+""")
+
+
+# Создание пользователей
+def hash_password(password):
+    return hashlib.sha256(password.encode()).hexdigest()
+
+
+users = [
+    ("registrator", "reg123", "Регистратор"),
+    ("doctor", "doc123", "Врач"),
+    ("admin", "admin123", "Администратор")
+]
+
+for username, password, role in users:
+    cursor.execute("""
+    INSERT OR IGNORE INTO users (username, password, role)
+    VALUES (?, ?, ?)
+    """, (username, hash_password(password), role))
+
+db.commit()
+
+
+# Авторизация пользователя
+def login():
+    username = entry_username.get().strip()
+    password = entry_password.get()
+
+    if not username or not password:
+        messagebox.showwarning(
+            "Ошибка", "Заполните все поля!"
+        )
+        return
+
+    cursor.execute("""
+    SELECT role FROM users
+    WHERE username = ? AND password = ?
+    """, (username, hash_password(password)))
+
+    result = cursor.fetchone()
+
+    if result:
+        messagebox.showinfo(
+            "Авторизация",
+            f"Добро пожаловать!\nРоль: {result[0]}"
+        )
+    else:
+        messagebox.showerror(
+            "Ошибка",
+            "Неверный логин или пароль!"
+        )
+
+
+# Графический интерфейс
+window = tk.Tk()
+window.title("Больница — Авторизация")
+window.geometry("400x300")
+window.configure(bg="#202936")
+window.resizable(False, False)
+
+title = tk.Label(
+    window,
+    text="МЕДИЦИНСКАЯ СИСТЕМА",
+    font=("Arial", 16, "bold"),
+    fg="white",
+    bg="#202936"
+)
+title.pack(pady=25)
+
+tk.Label(
+    window, text="Логин",
+    fg="white", bg="#202936"
+).pack()
+
+entry_username = tk.Entry(
+    window, width=30, font=("Arial", 12)
+)
+entry_username.pack(pady=5)
+
+tk.Label(
+    window, text="Пароль",
+    fg="white", bg="#202936"
+).pack()
+
+entry_password = tk.Entry(
+    window, width=30,
+    font=("Arial", 12), show="*"
+)
+entry_password.pack(pady=5)
+
+tk.Button(
+    window,
+    text="Войти",
+    command=login,
+    width=20,
+    bg="#2878C7",
+    fg="white",
+    font=("Arial", 11, "bold")
+).pack(pady=20)
+
+window.mainloop()
+
+db.close()
+
+
